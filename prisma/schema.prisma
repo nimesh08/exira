@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String       @id @default(cuid())
+  email       String       @unique
+  password    String
+  name        String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  investments      Investment[]
+  transactions     Transaction[]
+}
+
+model Transaction {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id])
+  amount            Float
+  status            String   // PENDING, SUCCESS, FAILED
+  razorpayOrderId   String   @unique
+  razorpayPaymentId String?
+  razorpaySignature String?
+  investmentId      String?  @unique
+  investment        Investment? @relation(fields: [investmentId], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Project {
+  id            String       @id @default(cuid())
+  title         String
+  description   String
+  targetAmount  Float
+  raisedAmount  Float        @default(0)
+  returnRate    Float        // e.g., 12.5 for 12.5%
+  minInvestment Float        @default(100)
+  duration      Int          // in months
+  location      String
+  risk          String       // Low, Medium, High
+  imageUrl      String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  investments   Investment[]
+}
+
+model Investment {
+  id        String   @id @default(cuid())
+  amount    Float
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  shares    Int      @default(0)
+  razorpayPaymentId String?
+  createdAt DateTime @default(now())
+  transaction Transaction?
+}
+
+model Waitlist {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}

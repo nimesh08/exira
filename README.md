@@ -1,36 +1,188 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Exira - Sustainable Energy Investment Platform
 
-## Getting Started
+Exira is a crowdfunding platform connecting retail investors with energy-efficiency projects for Indian MSMEs. It enables users to invest in solar, HVAC, and LED upgrades, earning stable returns while reducing carbon emissions.
 
-First, run the development server:
+## 🚀 Tech Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+-   **Frontend**: Next.js 14 (App Router), React, Tailwind CSS
+-   **Backend**: Next.js API Routes
+-   **Database**: PostgreSQL (Neon DB) via Prisma ORM
+-   **Authentication**: NextAuth.js (Credentials Provider)
+-   **Real-time Updates**: Socket.io (Custom WebSocket Server)
+-   **Payments**: Razorpay Integration
+-   **Emails**: Nodemailer (SMTP)
+-   **Deployment**: AWS EC2, Nginx, PM2, Certbot (SSL)
+
+## 📂 Project Structure
+
+```
+exira/
+├── prisma/                 # Database schema and migrations
+│   └── schema.prisma       # Prisma schema definition
+├── src/
+│   ├── app/                # Next.js App Router pages and API routes
+│   │   ├── (auth)/         # Authentication pages (login, signup)
+│   │   ├── api/            # Backend API endpoints
+│   │   ├── dashboard/      # User dashboard
+│   │   ├── projects/       # Project listing and details
+│   │   └── ...
+│   ├── components/         # Reusable UI components
+│   ├── lib/                # Utilities (DB, Auth, Mail)
+│   └── middleware.ts       # Auth protection middleware
+├── ws-server.ts            # Custom WebSocket server
+├── nginx.conf              # Nginx configuration reference
+├── package.json            # Dependencies and scripts
+└── README.md               # Project documentation
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🗄️ Database Schema
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### User
+-   `id`: Unique Identifier
+-   `email`: User Email (Unique)
+-   `password`: Hashed Password
+-   `name`: User Name
+-   `role`: USER | ADMIN
+-   `investments`: Relation to Investments
+-   `transactions`: Relation to Transactions
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Project
+-   `id`: Unique Identifier
+-   `title`: Project Title
+-   `description`: Project Description
+-   `targetAmount`: Total Funding Goal
+-   `raisedAmount`: Amount Raised So Far
+-   `minInvestment`: Minimum Investment Amount
+-   `returnRate`: Expected Return Rate (XIRR)
+-   `duration`: Investment Duration (Months)
+-   `location`: Project Location
+-   `risk`: Risk Level (Low, Medium, High)
 
-## Learn More
+### Investment
+-   `id`: Unique Identifier
+-   `amount`: Invested Amount
+-   `shares`: Number of Shares
+-   `userId`: Investor ID
+-   `projectId`: Project ID
+-   `razorpayPaymentId`: Razorpay Payment ID
+-   `transaction`: Relation to Transaction
 
-To learn more about Next.js, take a look at the following resources:
+### Transaction
+-   `id`: Unique Identifier
+-   `amount`: Transaction Amount
+-   `status`: PENDING | SUCCESS | FAILED
+-   `razorpayOrderId`: Razorpay Order ID
+-   `razorpayPaymentId`: Razorpay Payment ID
+-   `razorpaySignature`: Payment Signature
+-   `investmentId`: Linked Investment ID
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🛠️ Local Development Setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1.  **Clone the Repository**
+    ```bash
+    git clone https://github.com/nimesh08/exira.git
+    cd exira
+    ```
 
-## Deploy on Vercel
+2.  **Install Dependencies**
+    ```bash
+    npm install
+    ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3.  **Environment Variables**
+    Create a `.env` file in the root directory:
+    ```env
+    # Database
+    DATABASE_URL="postgresql://user:password@host/dbname?sslmode=require"
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+    # NextAuth
+    NEXTAUTH_URL="http://localhost:3000"
+    NEXTAUTH_SECRET="your-secret-key"
+
+    # WebSocket
+    NEXT_PUBLIC_WS_URL="http://localhost:3001"
+    PORT=3001
+
+    # Email (SMTP)
+    SMTP_HOST="smtp.provider.com"
+    SMTP_PORT=587
+    SMTP_USER="your-email"
+    SMTP_PASS="your-password"
+    SMTP_FROM="noreply@exira.io"
+
+    # Razorpay
+    RAZORPAY_KEY_ID="rzp_test_..."
+    RAZORPAY_KEY_SECRET="your-secret"
+    NEXT_PUBLIC_RAZORPAY_KEY_ID="rzp_test_..."
+    ```
+
+4.  **Run Database Migrations**
+    ```bash
+    npx prisma generate
+    npx prisma db push
+    ```
+
+5.  **Start Development Server**
+    ```bash
+    npm run dev
+    ```
+    -   Web App: `http://localhost:3000`
+    -   WebSocket Server: `http://localhost:3001`
+
+## ☁️ EC2 Deployment Guide
+
+1.  **Provision Server**
+    -   Launch an Ubuntu EC2 instance.
+    -   Allow ports 80 (HTTP), 443 (HTTPS), and 22 (SSH).
+
+2.  **Install Dependencies**
+    ```bash
+    sudo apt update
+    sudo apt install nodejs npm nginx git certbot python3-certbot-nginx
+    sudo npm install -g pm2
+    ```
+
+3.  **Clone & Build**
+    ```bash
+    git clone https://github.com/nimesh08/exira.git
+    cd exira
+    npm install
+    npm run build
+    ```
+
+4.  **Configure Nginx**
+    Edit `/etc/nginx/sites-available/default`:
+    ```nginx
+    server {
+        listen 80;
+        server_name exira.io www.exira.io;
+
+        location / {
+            proxy_pass http://localhost:3000;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection 'upgrade';
+            proxy_set_header Host $host;
+        }
+
+        location /socket.io/ {
+            proxy_pass http://localhost:3001;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+        }
+    }
+    ```
+    Restart Nginx: `sudo systemctl restart nginx`
+
+5.  **Start Application with PM2**
+    ```bash
+    pm2 start npm --name "exira-web" -- start
+    pm2 start dist/ws-server.js --name "exira-ws"
+    pm2 save
+    ```
+
+6.  **Enable SSL**
+    ```bash
+    sudo certbot --nginx -d exira.io -d www.exira.io
+    ```
